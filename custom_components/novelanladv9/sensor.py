@@ -18,6 +18,7 @@ from homeassistant.const import (
     UnitOfPressure,
     UnitOfEnergy,
     UnitOfElectricPotential,
+    UnitOfPower,
     UnitOfTime,
 )
 
@@ -175,6 +176,9 @@ class NovelAnLADV9Sensor(CoordinatorEntity, SensorEntity):
         elif "operating_hours" in sensor_type_lower:
             self._attr_native_unit_of_measurement = UnitOfTime.HOURS
             self._attr_device_class = SensorDeviceClass.DURATION
+        elif "power" in sensor_type_lower:
+            self._attr_native_unit_of_measurement = UnitOfPower.KILO_WATT
+            self._attr_device_class = SensorDeviceClass.POWER
         elif "error_log" in sensor_type_lower or "system_status" in sensor_type_lower:
             # Text-based sensors
             self._attr_device_class = None
@@ -188,7 +192,7 @@ class NovelAnLADV9Sensor(CoordinatorEntity, SensorEntity):
             SensorDeviceClass.TEMPERATURE, SensorDeviceClass.PRESSURE,
             SensorDeviceClass.VOLTAGE, SensorDeviceClass.SPEED,
             SensorDeviceClass.POWER_FACTOR, SensorDeviceClass.VOLUME_FLOW_RATE,
-            SensorDeviceClass.DURATION
+            SensorDeviceClass.DURATION, SensorDeviceClass.POWER
         ]:
             self._attr_state_class = SensorStateClass.MEASUREMENT
         elif self._attr_device_class == SensorDeviceClass.ENERGY:

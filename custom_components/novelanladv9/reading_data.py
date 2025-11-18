@@ -48,6 +48,8 @@ def _normalize_label(raw) -> str:
 
 
 def determine_sensor_type(reading_name, reading_value):
+    value_str = "" if reading_value is None else str(reading_value)
+
     if "Temperaturen" in reading_name:
         if "°C" in str(reading_value):
             return "temperature"
@@ -77,6 +79,8 @@ def determine_sensor_type(reading_name, reading_value):
         return "error_log"
     elif "Anlagenstatus" in reading_name:
         return "system_status"
+    elif "Leistung" in reading_name or ("kW" in value_str and "kWh" not in value_str):
+        return "power"
     elif "Wärmemenge" in reading_name:
         return "energy"
     else:
