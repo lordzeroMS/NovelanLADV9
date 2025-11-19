@@ -77,10 +77,10 @@ def determine_sensor_type(reading_name, reading_value):
         return "operating_hours"
     elif "Fehlerspeicher" in reading_name or "Abschaltungen" in reading_name:
         return "error_log"
-    elif "Anlagenstatus" in reading_name:
-        return "system_status"
     elif "Leistung" in reading_name or ("kW" in value_str and "kWh" not in value_str):
         return "power"
+    elif "Anlagenstatus" in reading_name:
+        return "system_status"
     elif "Wärmemenge" in reading_name:
         return "energy"
     else:
