@@ -8,4 +8,4 @@ TRANSPORT_TCP = "tcp"
 TRANSPORT_WEBSOCKET = "websocket"
 DEFAULT_TCP_PORT = 8889
 DEFAULT_PIN = "999999"
-PLATFORMS = ["sensor", "select"]
+PLATFORMS = ["sensor", "select", "number"]
