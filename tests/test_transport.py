@@ -2,12 +2,18 @@
 
 import asyncio
 import inspect
+from pathlib import Path
 import struct
 import time
-from types import MappingProxyType
+from types import MappingProxyType, SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from homeassistant.components.lovelace.dashboard import LovelaceStorage
+from homeassistant.components.lovelace.resources import (
+    ResourceStorageCollection,
+    ResourceYAMLCollection,
+)
 from homeassistant.config_entries import ConfigEntries, ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -15,6 +21,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er, 
 from homeassistant.helpers.storage import Store
 
 from custom_components.novelanladv9 import (
+    async_setup,
     clock_issue_id,
     connection_options,
     number,
@@ -71,6 +78,37 @@ def test_legacy_config_defaults_to_tcp():
     assert connection_options(make_entry({"transport": "websocket", "tcp_port": 8888})) == ("websocket", 8888)
     schema = _connection_schema("tcp", 8889)
     assert {str(field.schema) for field in schema} == {"transport", "tcp_port"}
+
+
+@pytest.mark.parametrize("resource_mode", ["storage", "existing", "yaml"])
+def test_heating_curve_registers_as_lovelace_resource(tmp_path, resource_mode):
+    async def run():
+        hass = await setup_hass(tmp_path)
+        hass.config.components.add("frontend")
+        hass.http = Mock(async_register_static_paths=AsyncMock())
+        card_url = "/novelanladv9/heating-curve.js"
+        manual_item = {"id": "test-item", "url": f"{card_url}?v=manual", "type": "module"}
+        if resource_mode == "yaml":
+            resources = ResourceYAMLCollection([])
+            hass.data["lovelace"] = SimpleNamespace(resources=resources)
+            assert await async_setup(hass, {})
+            assert resources.async_items() == []
+        else:
+            resources = ResourceStorageCollection(hass, LovelaceStorage(hass, None))
+            stored = [manual_item] if resource_mode == "existing" else []
+            hass.data["lovelace"] = {"resources": resources}
+            with patch.object(resources.store, "async_load", AsyncMock(return_value={"items": stored})):
+                assert await async_setup(hass, {})
+            assert resources.loaded
+            items = resources.async_items()
+            assert len(items) == 1
+            expected_url = manual_item["url"] if stored else card_url
+            assert (items[0]["url"], items[0]["type"]) == (expected_url, "module")
+        paths, = hass.http.async_register_static_paths.await_args.args
+        assert paths[0].url_path == card_url
+        assert Path(paths[0].path).read_bytes().startswith(b"const CARD_TYPE")
+
+    asyncio.run(asyncio.wait_for(run(), 10))
 
 
 def test_read_preserves_custom_entity_id_and_other_legacy_values(tmp_path, monkeypatch):

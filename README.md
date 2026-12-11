@@ -51,7 +51,9 @@ The integration reads back each change from the heat pump before updating the di
 
 #### Heating curve dashboard card
 
-With **Luxtronik TCP** selected, reload the Home Assistant frontend after installing the update. Edit a dashboard, choose **Add card**, and select **Novelan Heizkurve / Heating curve**. If you have more than one heat pump, choose its heating hysteresis sensor in the card editor. The YAML card type is `custom:novelan-heating-curve` and its `entity` is the integration's **Heating hysteresis** sensor.
+With **Luxtronik TCP** selected, restart Home Assistant after installing the update and reload the dashboard. Edit a dashboard, choose **Add card**, switch to **By card**, and select **Novelan Heizkurve / Heating curve**. If you have more than one heat pump, choose its heating hysteresis sensor in the card editor. The YAML card type is `custom:novelan-heating-curve` and its `entity` is the integration's **Heating hysteresis** sensor.
+
+The integration registers the JavaScript module in Home Assistant's default dashboard resource storage. If you manage dashboard resources in YAML, add `/novelanladv9/heating-curve.js` with `type: module` to `lovelace.resources` in `configuration.yaml`, then reload dashboard resources and refresh the browser. [Home Assistant dashboard resources](https://contributors.home-assistant.io/frontend/custom-ui/resources/)
 
 The card redraws the day and night curves when the confirmed settings change. Select **Day** or **Night** to display the heating hysteresis band around that curve. With a setting of 2 K, the band extends 2 °C above and below the curve. The card reads the hysteresis from the controller. [Novelan WPR-Net manual, p. 24](https://www.novelan.com/download/18.682db7e519782568f993875/1752826607697/Betriebsanleitung_Regler_WPR-Net_2.1_Teil_2.pdf#page=24)
 
