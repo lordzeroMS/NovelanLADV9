@@ -1,5 +1,4 @@
 import asyncio
-import inspect
 import logging
 import re
 import time
@@ -26,7 +25,7 @@ from homeassistant.const import (
     UnitOfTime,
 )
 
-from . import clock_issue_id, connection_options
+from . import COORDINATOR_SUPPORTS_CONFIG_ENTRY, clock_issue_id, connection_options
 from .const import DOMAIN, CONF_IP_ADDRESS, CONF_PIN, DEFAULT_PIN, TRANSPORT_TCP
 from .reading_data import determine_sensor_type, fetch_data
 from .tcp import fetch_calculations
@@ -69,9 +68,6 @@ SCAN_INTERVAL = timedelta(minutes=1)
 CLOCK_TOLERANCE_SECONDS = 300
 CONTROLLER_TIMESTAMP_INDEX = 134  # Calculations (3004), not parameters (3003)
 WEBSOCKET_TIMEOUT = 10
-_COORDINATOR_SUPPORTS_CONFIG_ENTRY = (
-    "config_entry" in inspect.signature(DataUpdateCoordinator).parameters
-)
 
 # Keep the WebSocket keys and units, since the keys form part of the unique IDs.
 TCP_READINGS = {
@@ -176,8 +172,7 @@ class NovelAnLADV9Coordinator(DataUpdateCoordinator):
         self.transport, self.tcp_port = connection_options(entry)
         self._legacy_names = _registry_names(hass, entry, self.ip_address)
         self._clock_issue_id = clock_issue_id(entry)
-        # Older Home Assistant releases obtain the entry from the setup context.
-        coordinator_options = {"config_entry": entry} if _COORDINATOR_SUPPORTS_CONFIG_ENTRY else {}
+        coordinator_options = {"config_entry": entry} if COORDINATOR_SUPPORTS_CONFIG_ENTRY else {}
         super().__init__(
             hass,
             _LOGGER,

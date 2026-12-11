@@ -35,6 +35,26 @@
       }
     }
   },
+  "entity": {
+    "number": {
+      "hot_water_target": { "name": "Hot water target temperature" },
+      "heating_adjustment": { "name": "Heating correction" },
+      "heating_curve_endpoint": { "name": "Heating curve endpoint" },
+      "heating_curve_base": { "name": "Heating curve offset" },
+      "night_setback": { "name": "Night setback" }
+    }
+  },
+  "exceptions": {
+    "invalid_temperature": {
+      "message": "Enter a value between {min} and {max} in steps of {step}."
+    },
+    "temperature_unavailable": {
+      "message": "The heat pump temperature setting is currently unavailable."
+    },
+    "temperature_write_failed": {
+      "message": "The heat pump did not confirm the requested temperature setting."
+    }
+  },
   "issues": {
     "clock_offset": {
       "title": "Heat pump clock differs from Home Assistant",

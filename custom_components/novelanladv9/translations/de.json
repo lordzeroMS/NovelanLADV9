@@ -35,6 +35,26 @@
       }
     }
   },
+  "entity": {
+    "number": {
+      "hot_water_target": { "name": "Warmwasser-Wunschtemperatur" },
+      "heating_adjustment": { "name": "Heizkorrektur" },
+      "heating_curve_endpoint": { "name": "Heizkurven-Endpunkt" },
+      "heating_curve_base": { "name": "Heizkurven-Parallelverschiebung" },
+      "night_setback": { "name": "Nachtabsenkung" }
+    }
+  },
+  "exceptions": {
+    "invalid_temperature": {
+      "message": "Gib einen Wert zwischen {min} und {max} in Schritten von {step} ein."
+    },
+    "temperature_unavailable": {
+      "message": "Die Temperatureinstellung der Wärmepumpe ist momentan nicht verfügbar."
+    },
+    "temperature_write_failed": {
+      "message": "Die Wärmepumpe hat die gewünschte Temperatureinstellung nicht bestätigt."
+    }
+  },
   "issues": {
     "clock_offset": {
       "title": "Uhrzeit der Wärmepumpe weicht ab",
