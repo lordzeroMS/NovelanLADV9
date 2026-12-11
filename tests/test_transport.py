@@ -18,6 +18,7 @@ from custom_components.novelanladv9 import (
     clock_issue_id,
     connection_options,
     number,
+    parameters as parameter_transport,
     select,
     sensor,
     tcp,
@@ -222,6 +223,8 @@ def test_temperature_entities_read_settings_and_verify_signed_tcp_writes(tmp_pat
 
         monkeypatch.setattr(asyncio, "open_connection", open_connection)
         entities = []
+        entry.runtime_data = parameter_transport.TemperatureSettingsCoordinator(hass, entry, 8888)
+        await entry.runtime_data.async_refresh()
         await number.async_setup_entry(hass, entry, entities.extend)
         by_key = {entity.entity_description.key: entity for entity in entities}
         assert requests == [(3003, 0)]
@@ -263,16 +266,21 @@ def test_temperature_controls_require_tcp_and_recover_after_a_failed_read(tmp_pa
         parameters[105] = 550
         fetch = AsyncMock(side_effect=[ConnectionRefusedError, tuple(parameters), (0,)])
         write = AsyncMock(side_effect=tcp.TcpProtocolError("write rejected"))
-        monkeypatch.setattr(number, "fetch_parameters", fetch)
-        monkeypatch.setattr(number, "set_parameter", write)
+        monkeypatch.setattr(parameter_transport, "fetch_parameters", fetch)
+        monkeypatch.setattr(parameter_transport, "set_parameter", write)
 
         add_entities = Mock()
-        await number.async_setup_entry(hass, make_entry({"transport": "websocket"}), add_entities)
+        ws_entry = make_entry({"transport": "websocket"})
+        ws_entry.runtime_data = None
+        await number.async_setup_entry(hass, ws_entry, add_entities)
         add_entities.assert_not_called()
         fetch.assert_not_awaited()
 
         entities = []
-        await number.async_setup_entry(hass, make_entry(), entities.extend)
+        entry = make_entry()
+        entry.runtime_data = parameter_transport.TemperatureSettingsCoordinator(hass, entry, 8889)
+        await entry.runtime_data.async_refresh()
+        await number.async_setup_entry(hass, entry, entities.extend)
         hot_water = next(entity for entity in entities if entity.translation_key == "hot_water_target")
         assert not hot_water.available
         with pytest.raises(HomeAssistantError) as error:
@@ -291,5 +299,47 @@ def test_temperature_controls_require_tcp_and_recover_after_a_failed_read(tmp_pa
         await hot_water.coordinator.async_refresh()
         assert not hot_water.available
         assert hot_water.native_value is None
+
+    asyncio.run(asyncio.wait_for(run(), 10))
+
+
+def test_heating_curve_settings_and_live_point_follow_shared_coordinators(tmp_path, monkeypatch):
+    async def run():
+        hass = await setup_hass(tmp_path)
+        entry = make_entry()
+        settings = parameter_transport.TemperatureSettingsCoordinator(hass, entry, 8889)
+        values = [0] * 106
+        for index, value in {1: 10, 11: 320, 12: 210, 13: -40, 88: 20}.items():
+            values[index] = value
+        settings.data = tuple(values)
+        measurement = sensor.NovelAnLADV9Coordinator(hass, entry)
+        curve = sensor.HeatingCurveSensor(settings, measurement, {})
+
+        assert curve.native_value == 2
+        assert curve.extra_state_attributes["base"] == 21
+        assert curve.extra_state_attributes["return_target"] is None
+
+        calculations = list(readings())
+        calculations[15], calculations[12] = 40, 279
+        monkeypatch.setattr(sensor, "fetch_calculations", AsyncMock(return_value=tuple(calculations)))
+        monkeypatch.setattr(sensor, "fetch_data", AsyncMock(return_value={"Temperaturen_Vorlauf": "30.1°C"}))
+        await measurement._async_update_data()
+        assert curve.extra_state_attributes["outdoor_temperature"] == 4
+        assert curve.extra_state_attributes["return_target"] == 27.9
+
+        values[12] = 215
+        write = AsyncMock(return_value=tuple(values))
+        monkeypatch.setattr(parameter_transport, "set_parameter", write)
+        await settings.async_set_temperature(12, 21.5)
+        write.assert_awaited_once_with("pump.local", 8889, 12, 215)
+        assert curve.extra_state_attributes["base"] == 21.5
+
+        settings.data = tuple(values[:88])
+        assert curve.native_value is None
+        assert curve.extra_state_attributes["night_setback"] == -4
+
+        monkeypatch.setattr(sensor, "fetch_calculations", AsyncMock(side_effect=ConnectionRefusedError))
+        await measurement._async_update_data()
+        assert curve.extra_state_attributes["return_target"] is None
 
     asyncio.run(asyncio.wait_for(run(), 10))

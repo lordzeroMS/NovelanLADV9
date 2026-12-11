@@ -1,14 +1,33 @@
-from inspect import signature
+from pathlib import Path
 
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .const import CONF_TCP_PORT, CONF_TRANSPORT, DEFAULT_TCP_PORT, DOMAIN, PLATFORMS, TRANSPORT_TCP
+from .const import (
+    CONF_TCP_PORT,
+    CONF_TRANSPORT,
+    DEFAULT_TCP_PORT,
+    DOMAIN,
+    PLATFORMS,
+    TRANSPORT_TCP,
+)
+from .parameters import NovelanConfigEntry, TemperatureSettingsCoordinator
 
-# Older Home Assistant releases obtain the entry from the setup context.
-COORDINATOR_SUPPORTS_CONFIG_ENTRY = "config_entry" in signature(DataUpdateCoordinator).parameters
+_CARD_URL = f"/{DOMAIN}/heating-curve.js"
+
+
+async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    """Make the dashboard card available in Home Assistant's card picker."""
+    if "frontend" in hass.config.components:
+        card = Path(__file__).with_name("heating-curve.js")
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(_CARD_URL, str(card), False)]
+        )
+        add_extra_js_url(hass, _CARD_URL)
+    return True
 
 
 def connection_options(entry: ConfigEntry) -> tuple[str, int]:
@@ -21,7 +40,13 @@ def clock_issue_id(entry: ConfigEntry) -> str:
     return f"clock_offset_{entry.entry_id}"
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: NovelanConfigEntry) -> bool:
+    transport, port = connection_options(entry)
+    settings = None
+    if transport == TRANSPORT_TCP:
+        settings = TemperatureSettingsCoordinator(hass, entry, port)
+        await settings.async_refresh()
+    entry.runtime_data = settings
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     return True
