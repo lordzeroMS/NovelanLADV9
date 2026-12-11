@@ -25,8 +25,13 @@ from homeassistant.const import (
     UnitOfTime,
 )
 
-from . import COORDINATOR_SUPPORTS_CONFIG_ENTRY, clock_issue_id, connection_options
+from . import clock_issue_id, connection_options
 from .const import DOMAIN, CONF_IP_ADDRESS, CONF_PIN, DEFAULT_PIN, TRANSPORT_TCP
+from .parameters import (
+    COORDINATOR_SUPPORTS_CONFIG_ENTRY,
+    NovelanConfigEntry,
+    TemperatureSettingsCoordinator,
+)
 from .reading_data import determine_sensor_type, fetch_data
 from .tcp import fetch_calculations
 
@@ -123,7 +128,7 @@ def _registry_names(hass: HomeAssistant, entry: ConfigEntry, address: str) -> se
     }
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant, entry: NovelanConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     """Set up the Novelan LADV9 Heat Pump sensors from config entry."""
     ip_address = entry.data[CONF_IP_ADDRESS]
@@ -159,6 +164,8 @@ async def async_setup_entry(
             async_add_entities(entities)
 
     add_new_sensors()
+    if entry.runtime_data is not None:
+        async_add_entities([HeatingCurveSensor(entry.runtime_data, coordinator, device_info)])
     entry.async_on_unload(coordinator.async_add_listener(add_new_sensors))
 
 
@@ -170,6 +177,7 @@ class NovelAnLADV9Coordinator(DataUpdateCoordinator):
         self.ip_address = entry.data[CONF_IP_ADDRESS]
         self.pin = entry.data.get(CONF_PIN, DEFAULT_PIN)
         self.transport, self.tcp_port = connection_options(entry)
+        self.heating_operating_point: tuple[float, float] | None = None
         self._legacy_names = _registry_names(hass, entry, self.ip_address)
         self._clock_issue_id = clock_issue_id(entry)
         coordinator_options = {"config_entry": entry} if COORDINATOR_SUPPORTS_CONFIG_ENTRY else {}
@@ -197,6 +205,9 @@ class NovelAnLADV9Coordinator(DataUpdateCoordinator):
         measurements = ws_data
         if self.transport == TRANSPORT_TCP:
             measurements = _merge_readings(ws_data, tcp_values, self._legacy_names)
+            self.heating_operating_point = (
+                (tcp_values[15] / 10, tcp_values[12] / 10) if len(tcp_values) > 15 else None
+            )
         if not measurements.keys() - {"Time"}:
             problem = ws_result
             if self.transport == TRANSPORT_TCP and isinstance(tcp_result, Exception):
@@ -223,6 +234,49 @@ class NovelAnLADV9Coordinator(DataUpdateCoordinator):
             )
         else:
             ir.async_delete_issue(self.hass, DOMAIN, self._clock_issue_id)
+
+
+class HeatingCurveSensor(CoordinatorEntity[TemperatureSettingsCoordinator], SensorEntity):
+    """Provide heating-curve settings and the controller's current operating point."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "heating_hysteresis"
+    _attr_native_unit_of_measurement = UnitOfTemperature.KELVIN
+    _unrecorded_attributes = frozenset({"outdoor_temperature", "return_target"})
+
+    def __init__(
+        self,
+        settings: TemperatureSettingsCoordinator,
+        measurements: NovelAnLADV9Coordinator,
+        device_info: dict,
+    ) -> None:
+        super().__init__(settings)
+        self._measurements = measurements
+        self._attr_device_info = device_info
+        ip_id = settings.address.replace(".", "_")
+        self._attr_unique_id = f"{DOMAIN}_{ip_id}_heating_hysteresis"
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self._measurements.async_add_listener(self.async_write_ha_state))
+
+    @property
+    def native_value(self) -> float | None:
+        value = self.coordinator.temperature(88)
+        return value if value is not None and value > 0 else None
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        point = self._measurements.heating_operating_point
+        return {
+            "novelan_heating_curve": True,
+            "endpoint": self.coordinator.temperature(11),
+            "base": self.coordinator.temperature(12),
+            "correction": self.coordinator.temperature(1),
+            "night_setback": self.coordinator.temperature(13),
+            "outdoor_temperature": point[0] if point is not None else None,
+            "return_target": point[1] if point is not None else None,
+        }
 
 
 class NovelAnLADV9Sensor(CoordinatorEntity, SensorEntity):

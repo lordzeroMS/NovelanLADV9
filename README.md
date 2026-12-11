@@ -49,6 +49,14 @@ With **Luxtronik TCP** selected, open your Novelan LADV9 device under **Settings
 
 The integration reads back each change from the heat pump before updating the displayed setting. You can also use these entities in dashboards and automations with the `number.set_value` action. [Home Assistant Number documentation](https://www.home-assistant.io/integrations/number/)
 
+#### Heating curve dashboard card
+
+With **Luxtronik TCP** selected, reload the Home Assistant frontend after installing the update. Edit a dashboard, choose **Add card**, and select **Novelan Heizkurve / Heating curve**. If you have more than one heat pump, choose its heating hysteresis sensor in the card editor. The YAML card type is `custom:novelan-heating-curve` and its `entity` is the integration's **Heating hysteresis** sensor.
+
+The card redraws the day and night curves when the confirmed settings change. Select **Day** or **Night** to display the heating hysteresis band around that curve. With a setting of 2 K, the band extends 2 °C above and below the curve. The card reads the hysteresis from the controller. [Novelan WPR-Net manual, p. 24](https://www.novelan.com/download/18.682db7e519782568f993875/1752826607697/Betriebsanleitung_Regler_WPR-Net_2.1_Teil_2.pdf#page=24)
+
+The curves are approximations based on the configured endpoint, offset, heating correction and night setback. The dot shows the controller's actual target at the current outdoor temperature. Operating limits, schedules and the active operating mode can affect that target. The dot is shown when the outdoor temperature is within the chart's −20 to +20 °C range. [Novelan WPR-Net manual, pp. 19–20](https://www.novelan.com/download/18.682db7e519782568f99387e/1752826723184/Betriebsanleitung_Regler_WPR-Net_Teil_1.pdf#page=19)
+
 #### Hysteresis (Hysterese HR and Hysterese WW)
 
 Hysteresis is a temperature gap that lets the temperature move a little before the controller calls for heat again. A gap of **2 K** is a difference of **2 °C**.

@@ -1,6 +1,7 @@
 {
     "domain": "novelanladv9",
     "name": "Novelan LADV9 Heat Pump",
+    "after_dependencies": ["frontend"],
     "codeowners": ["@lordzeroms"],
     "config_flow": true,
     "documentation": "https://github.com/lordzeroms/novelanladv9",
