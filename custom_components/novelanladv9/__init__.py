@@ -1,8 +1,14 @@
+from inspect import signature
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .const import CONF_TCP_PORT, CONF_TRANSPORT, DEFAULT_TCP_PORT, DOMAIN, PLATFORMS, TRANSPORT_TCP
+
+# Older Home Assistant releases obtain the entry from the setup context.
+COORDINATOR_SUPPORTS_CONFIG_ENTRY = "config_entry" in signature(DataUpdateCoordinator).parameters
 
 
 def connection_options(entry: ConfigEntry) -> tuple[str, int]:

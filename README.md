@@ -40,6 +40,15 @@ Once the integration is set up, you can monitor the heat pump's current state th
 
 Select the heating or domestic hot-water operating mode in Home Assistant. The available modes depend on the heat pump.
 
+With **Luxtronik TCP** selected, open your Novelan LADV9 device under **Settings → Devices & services** to edit these values in steps of 0.5 °C or 0.5 K:
+
+- **Hot water target temperature** is the temperature you request for the domestic hot-water tank. The controller can use a lower effective target based on what the heat pump can reach. [Novelan WPR-Net manual, p. 24](https://www.novelan.com/download/18.682db7e519782568f99387e/1752826608210/Betriebsanleitung_Regler_WPR-Net_Teil_1.pdf#page=24)
+- **Heating correction** raises or lowers the return temperature target calculated from the heating curve. A correction of 0 K leaves that target as calculated.
+- **Heating curve endpoint** sets the reference return temperature at −20 °C outdoors. **Heating curve offset** is the warm-weather reference value at +20 °C outdoors. A value of 20 °C is neutral. [Novelan WPR-Net manual, pp. 19–20](https://www.novelan.com/download/18.682db7e519782568f99387e/1752826723184/Betriebsanleitung_Regler_WPR-Net_Teil_1.pdf#page=19)
+- **Night setback** changes the return temperature target during setback periods. A value of −4 K lowers it by 4 °C. [Novelan WPR-Net manual, p. 20](https://www.novelan.com/download/18.682db7e519782568f99387e/1752826723184/Betriebsanleitung_Regler_WPR-Net_Teil_1.pdf#page=20)
+
+The integration reads back each change from the heat pump before updating the displayed setting. You can also use these entities in dashboards and automations with the `number.set_value` action. [Home Assistant Number documentation](https://www.home-assistant.io/integrations/number/)
+
 #### Hysteresis (Hysterese HR and Hysterese WW)
 
 Hysteresis is a temperature gap that lets the temperature move a little before the controller calls for heat again. A gap of **2 K** is a difference of **2 °C**.
@@ -47,7 +56,7 @@ Hysteresis is a temperature gap that lets the temperature move a little before t
 - **Heating hysteresis (HR, parameter `88`)** sets the switching band around the target return temperature. The heating curve sets that target from the outdoor temperature.
 - **Hot-water hysteresis (WW, parameter `74`)** sets how far the tank may cool below the effective target before reheating is requested. For example, with an effective target of **50 °C** and a hysteresis of **2 K**, reheating is requested around **48 °C** when the operating mode and time schedule permit it.
 
-The integration exposes operating modes. Adjust hysteresis at the controller under **Service → Settings → Temperatures**, where available for your access level. [Novelan WPR-Net manual, p. 24](https://www.novelan.com/download/18.3bfdb88519994b0a9e437a4/1760599682354/Betriebsanleitung_WPR-NET-2-1.pdf#page=24)
+Adjust hysteresis at the controller under **Service → Settings → Temperatures**, where available for your access level. [Novelan WPR-Net manual, p. 24](https://www.novelan.com/download/18.3bfdb88519994b0a9e437a4/1760599682354/Betriebsanleitung_WPR-NET-2-1.pdf#page=24)
 
 ### Tested Devices
 

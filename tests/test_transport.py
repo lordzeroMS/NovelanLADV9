@@ -1,4 +1,4 @@
-"""Regression tests for the protocol switch and existing entity identities."""
+"""Regression tests for protocol selection, entity identities and controls."""
 
 import asyncio
 import inspect
@@ -10,11 +10,18 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 from homeassistant.config_entries import ConfigEntries, ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
 from homeassistant.helpers.storage import Store
 
-from custom_components.novelanladv9 import clock_issue_id, connection_options, select, sensor, tcp
+from custom_components.novelanladv9 import (
+    clock_issue_id,
+    connection_options,
+    number,
+    select,
+    sensor,
+    tcp,
+)
 from custom_components.novelanladv9.config_flow import _connection_schema
 from custom_components.novelanladv9.const import CONF_TRANSPORT, DOMAIN
 
@@ -182,3 +189,107 @@ def test_select_does_not_retry_rejected_tcp_write_over_websocket(monkeypatch):
         assert entity.current_option == "Automatik"
 
     asyncio.run(run())
+
+
+def test_temperature_entities_read_settings_and_verify_signed_tcp_writes(tmp_path, monkeypatch):
+    async def run():
+        hass = await setup_hass(tmp_path)
+        entry = make_entry({"tcp_port": 8888})
+        parameters = [0] * 106
+        initial = {105: 550, 1: 50, 11: 320, 12: 210, 13: -40}
+        for index, value in initial.items():
+            parameters[index] = value
+        requests = []
+
+        async def open_connection(host, port):
+            assert (host, port) == ("pump.local", 8888)
+            reader = asyncio.StreamReader()
+            writer = Mock(drain=AsyncMock(), wait_closed=AsyncMock())
+
+            def respond(payload):
+                request = struct.unpack(f">{len(payload) // 4}i", payload)
+                requests.append(request)
+                if request == (3003, 0):
+                    reader.feed_data(struct.pack(">108i", 3003, len(parameters), *parameters))
+                else:
+                    operation, parameter, value = request
+                    assert operation == 3002
+                    parameters[parameter] = value
+                    reader.feed_data(struct.pack(">ii", operation, parameter))
+
+            writer.write.side_effect = respond
+            return reader, writer
+
+        monkeypatch.setattr(asyncio, "open_connection", open_connection)
+        entities = []
+        await number.async_setup_entry(hass, entry, entities.extend)
+        by_key = {entity.entity_description.key: entity for entity in entities}
+        assert requests == [(3003, 0)]
+
+        settings = [
+            ("hot_water_target", 105, 50.0, "°C"),
+            ("heating_adjustment", 1, 4.5, "K"),
+            ("heating_curve_endpoint", 11, 31.5, "°C"),
+            ("heating_curve_base", 12, 20.5, "°C"),
+            ("night_setback", 13, -4.5, "K"),
+        ]
+        assert set(by_key) == {key for key, *_ in settings}
+        for key, parameter, value, unit in settings:
+            entity = by_key[key]
+            assert entity.available
+            assert entity.native_value == initial[parameter] / 10
+            assert entity.native_step == 0.5
+            assert entity.native_unit_of_measurement == unit
+            assert entity.translation_key == key
+            assert entity.unique_id == f"{DOMAIN}_pump_local_{key}"
+            assert entity.device_info["identifiers"] == {(DOMAIN, "pump.local")}
+            await entity.async_set_native_value(value)
+            assert entity.native_value == value
+            assert requests[-2:] == [(3002, parameter, round(value * 10)), (3003, 0)]
+
+        hot_water = by_key["hot_water_target"]
+        for invalid in (29.5, 65.5, 50.2, float("nan"), float("inf")):
+            with pytest.raises(ServiceValidationError):
+                await hot_water.async_set_native_value(invalid)
+        assert len(requests) == 1 + 2 * len(settings)
+
+    asyncio.run(asyncio.wait_for(run(), 10))
+
+
+def test_temperature_controls_require_tcp_and_recover_after_a_failed_read(tmp_path, monkeypatch):
+    async def run():
+        hass = await setup_hass(tmp_path)
+        parameters = [0] * 106
+        parameters[105] = 550
+        fetch = AsyncMock(side_effect=[ConnectionRefusedError, tuple(parameters), (0,)])
+        write = AsyncMock(side_effect=tcp.TcpProtocolError("write rejected"))
+        monkeypatch.setattr(number, "fetch_parameters", fetch)
+        monkeypatch.setattr(number, "set_parameter", write)
+
+        add_entities = Mock()
+        await number.async_setup_entry(hass, make_entry({"transport": "websocket"}), add_entities)
+        add_entities.assert_not_called()
+        fetch.assert_not_awaited()
+
+        entities = []
+        await number.async_setup_entry(hass, make_entry(), entities.extend)
+        hot_water = next(entity for entity in entities if entity.translation_key == "hot_water_target")
+        assert not hot_water.available
+        with pytest.raises(HomeAssistantError) as error:
+            await hot_water.async_set_native_value(50)
+        assert error.value.translation_key == "temperature_unavailable"
+        write.assert_not_awaited()
+
+        await hot_water.coordinator.async_refresh()
+        assert hot_water.available and hot_water.native_value == 55
+        with pytest.raises(HomeAssistantError) as error:
+            await hot_water.async_set_native_value(50)
+        assert error.value.translation_key == "temperature_write_failed"
+        write.assert_awaited_once_with("pump.local", 8889, 105, 500)
+        assert hot_water.native_value == 55
+
+        await hot_water.coordinator.async_refresh()
+        assert not hot_water.available
+        assert hot_water.native_value is None
+
+    asyncio.run(asyncio.wait_for(run(), 10))

@@ -55,8 +55,8 @@ async def fetch_parameters(host: str, port: int) -> tuple[int, ...]:
         return await _read_block(reader, writer, READ_PARAMETERS)
 
 
-async def set_parameter(host: str, port: int, parameter: int, value: int) -> None:
-    """Write once and confirm the parameter by reading it back."""
+async def set_parameter(host: str, port: int, parameter: int, value: int) -> tuple[int, ...]:
+    """Write once and return the parameter block that confirms the change."""
     async with _connection(host, port) as (reader, writer):
         writer.write(struct.pack(">iii", WRITE_PARAMETER, parameter, value))
         await writer.drain()
@@ -69,5 +69,5 @@ async def set_parameter(host: str, port: int, parameter: int, value: int) -> Non
             await asyncio.sleep(delay)
         parameters = await fetch_parameters(host, port)
         if parameter < len(parameters) and parameters[parameter] == value:
-            return
+            return parameters
     raise TcpProtocolError(f"Parameter {parameter} did not match the requested value")
