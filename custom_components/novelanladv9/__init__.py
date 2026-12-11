@@ -4,6 +4,7 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.components.lovelace.resources import ResourceStorageCollection
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.start import async_at_started
 
@@ -17,6 +18,7 @@ from .const import (
 )
 from .parameters import NovelanConfigEntry, TemperatureSettingsCoordinator
 
+CONFIG_SCHEMA = cv.empty_config_schema(DOMAIN)
 _CARD_URL = f"/{DOMAIN}/heating-curve.js"
 
 
