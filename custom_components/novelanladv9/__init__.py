@@ -1,10 +1,12 @@
 from pathlib import Path
 
-from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
+from homeassistant.components.lovelace.resources import ResourceStorageCollection
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.start import async_at_started
 
 from .const import (
     CONF_TCP_PORT,
@@ -16,18 +18,43 @@ from .const import (
 )
 from .parameters import NovelanConfigEntry, TemperatureSettingsCoordinator
 
+CONFIG_SCHEMA = cv.empty_config_schema(DOMAIN)
 _CARD_URL = f"/{DOMAIN}/heating-curve.js"
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Make the dashboard card available in Home Assistant's card picker."""
     if "frontend" in hass.config.components:
-        card = Path(__file__).with_name("heating-curve.js")
-        await hass.http.async_register_static_paths(
-            [StaticPathConfig(_CARD_URL, str(card), False)]
-        )
-        add_extra_js_url(hass, _CARD_URL)
+        await _async_register_dashboard_card(hass)
+    else:
+        async_at_started(hass, _async_register_dashboard_card)
     return True
+
+
+async def _async_register_dashboard_card(hass: HomeAssistant) -> None:
+    if "frontend" not in hass.config.components:
+        return
+
+    card = Path(__file__).with_name("heating-curve.js")
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(_CARD_URL, str(card), False)]
+    )
+
+    lovelace = hass.data.get("lovelace")
+    # Home Assistant 2024.10 stores a dictionary rather than a LovelaceData object.
+    resources = lovelace.get("resources") if isinstance(lovelace, dict) else getattr(
+        lovelace, "resources", None
+    )
+    if not isinstance(resources, ResourceStorageCollection):
+        return
+
+    # Load saved items before checking for an existing manual or automatic entry.
+    await resources.async_get_info()
+    if not any(
+        item["type"] == "module" and item["url"].partition("?")[0] == _CARD_URL
+        for item in resources.async_items()
+    ):
+        await resources.async_create_item({"url": _CARD_URL, "res_type": "module"})
 
 
 def connection_options(entry: ConfigEntry) -> tuple[str, int]:
