@@ -23,6 +23,18 @@ except ImportError:  # pragma: no cover - legacy fallback
 LOGGER = logging.getLogger(__name__)
 
 
+def _connect(ip_address):
+    host = f"[{ip_address}]" if ":" in ip_address and not ip_address.startswith("[") else ip_address
+    return websockets.connect(
+        f"ws://{host}:8214/",
+        subprotocols=["Lux_WS"],
+        open_timeout=5,
+        ping_timeout=10,
+        close_timeout=2,
+        proxy=None,
+    )
+
+
 class ControlCommandError(Exception):
     """Raised when the heat pump rejects a control command."""
 
@@ -91,10 +103,9 @@ async def fetch_data(ip_address, pin="999999"):
 
     Keys are built as "<group>_<name>", e.g. "Temperaturen_Vorlauf".
     """
-    ws_url = f"ws://{ip_address}:8214/"
     ws_com_login = f"LOGIN;{pin}"
 
-    async with websockets.connect(ws_url, subprotocols=['Lux_WS'], open_timeout=5, ping_timeout=10, close_timeout=2) as websocket:
+    async with _connect(ip_address) as websocket:
         res: dict[str, str] = {}
         await websocket.send(ws_com_login)
         greeting = await websocket.recv()
@@ -131,10 +142,9 @@ async def fetch_data(ip_address, pin="999999"):
 
 
 async def fetch_controls(ip_address, pin="999999"):
-    ws_url = f"ws://{ip_address}:8214/"
     ws_com_login = f"LOGIN;{pin}"
 
-    async with websockets.connect(ws_url, subprotocols=['Lux_WS'], open_timeout=5, ping_timeout=10, close_timeout=2) as websocket:
+    async with _connect(ip_address) as websocket:
         await websocket.send(ws_com_login)
         greeting = await websocket.recv()
         d = xmltodict.parse(greeting)
@@ -204,7 +214,6 @@ async def fetch_setpoints(ip_address, pin="999999"):
     Returns a dict keyed by human-readable name with values containing
     control metadata: { 'id': str, 'name': str, 'value': str }
     """
-    ws_url = f"ws://{ip_address}:8214/"
     ws_com_login = f"LOGIN;{pin}"
 
     targets = {
@@ -243,7 +252,7 @@ async def fetch_setpoints(ip_address, pin="999999"):
         walk(root)
         return found
 
-    async with websockets.connect(ws_url, subprotocols=['Lux_WS'], open_timeout=5, ping_timeout=10, close_timeout=2) as websocket:
+    async with _connect(ip_address) as websocket:
         await websocket.send(ws_com_login)
         greeting = await websocket.recv()
         d = xmltodict.parse(greeting)
@@ -270,7 +279,6 @@ async def fetch_setpoints(ip_address, pin="999999"):
         return results
 
 async def set_control(ip_address, pin, control_id, value, page_id=None, label=None):
-    ws_url = f"ws://{ip_address}:8214/"
     ws_com_login = f"LOGIN;{pin}"
 
     responses: list[str] = []
@@ -288,13 +296,7 @@ async def set_control(ip_address, pin, control_id, value, page_id=None, label=No
             return msg
 
     try:
-        async with websockets.connect(
-            ws_url,
-            subprotocols=['Lux_WS'],
-            open_timeout=5,
-            ping_timeout=10,
-            close_timeout=2,
-        ) as websocket:
+        async with _connect(ip_address) as websocket:
             await websocket.send(ws_com_login)
             greeting = await _recv_optional(websocket)
 

@@ -1,0 +1,44 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Wärmepumpe verbinden",
+        "data": {
+          "ip_address": "IP-Adresse oder Hostname",
+          "pin": "WebSocket-PIN",
+          "transport": "Bevorzugtes Protokoll",
+          "tcp_port": "Luxtronik-TCP-Port"
+        },
+        "data_description": {
+          "pin": "Wird zum Lesen und Steuern über WebSocket verwendet.",
+          "tcp_port": "Üblicherweise 8889. Manche Regler verwenden 8888."
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Kommunikationseinstellungen",
+        "data": {
+          "transport": "Bevorzugtes Protokoll",
+          "tcp_port": "Luxtronik-TCP-Port"
+        }
+      }
+    }
+  },
+  "selector": {
+    "transport": {
+      "options": {
+        "tcp": "Luxtronik TCP (empfohlen)",
+        "websocket": "WebSocket"
+      }
+    }
+  },
+  "issues": {
+    "clock_offset": {
+      "title": "Uhrzeit der Wärmepumpe weicht ab",
+      "description": "Die Uhr der Wärmepumpe unter {host} weicht um {offset} Minuten von Home Assistant ab. Ein positiver Wert bedeutet, dass die Wärmepumpenuhr vorgeht. Prüfe Uhrzeit und Zeitzone am Bedienteil unter Service → Datum und Uhrzeit."
+    }
+  }
+}
