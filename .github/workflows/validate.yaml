@@ -18,28 +18,35 @@ jobs:
           ignore: "topics images brands"
 
   compat:
-    name: "HA compatibility (stable)"
+    name: "HA compatibility (${{ matrix.version }})"
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - version: minimum
+            python: "3.12"
+            homeassistant: homeassistant==2024.10.4
+            # The ACME version used by this HA release needs josepy 1.x.
+            cloud_dependency: josepy<2
+          - version: stable
+            python: "3.14"
+            homeassistant: homeassistant
+            cloud_dependency: josepy
     steps:
       - uses: actions/checkout@v3
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - name: Install latest Home Assistant and deps
+          python-version: ${{ matrix.python }}
+      - name: Install Home Assistant and dependencies
+        env:
+          HA_TEST_REQUIREMENT: ${{ matrix.homeassistant }}
+          HA_TEST_CLOUD_DEPENDENCY: ${{ matrix.cloud_dependency }}
         run: |
           python -m pip install --upgrade pip
-          pip install --upgrade homeassistant xmltodict websockets voluptuous
+          python -m pip install -r requirements.txt "$HA_TEST_REQUIREMENT" "$HA_TEST_CLOUD_DEPENDENCY" pytest
       - name: Compile sources
         run: |
           python -m compileall -q custom_components
-      - name: Import smoke test
-        run: |
-          python - <<'PY'
-          import importlib
-          import homeassistant
-          from homeassistant.const import __version__ as HA_VERSION
-
-          importlib.import_module('custom_components.novelanladv9')
-          print('Imported base component with Home Assistant', HA_VERSION)
-          PY
+      - name: Test transport and entity compatibility
+        run: python -m pytest -q tests

@@ -9,12 +9,12 @@ This Home Assistant integration allows you to monitor and control your Novelan L
 ### Installation Instructions
 
 1. **Download the Integration:**
-   Clone or download the repository and place the `novelan_ladv9` folder in your `custom_components` directory.
+   Clone or download the repository and place the `novelanladv9` folder in your `custom_components` directory.
 
 2. **Install Required Packages:**
-   Ensure you have the required Python packages installed. You can install them using `pip`:
+   Home Assistant installs the runtime libraries declared in the integration manifest. For local development, install the project dependencies:
    ```sh
-   pip install xmltodict homeassistant
+   pip install -r requirements.txt
    ```
 
 3. **Configure the Integration:**
@@ -23,6 +23,13 @@ This Home Assistant integration allows you to monitor and control your Novelan L
    - Click on the `+ Add Integration` button.
    - Search for `Novelan LADV9` and follow the prompts to configure the IP address of your heat pump.
 
+### Communication and upgrades
+
+- **Luxtronik TCP** is the default for new and existing setups. It uses port `8889` by default. Some controllers use `8888`. For mapped readings and the heating and hot-water mode controls, TCP takes priority. WebSocket supplies readings and controls outside the TCP mapping and acts as a fallback if TCP is unavailable.
+- **WebSocket** uses port `8214` for readings and controls. The integration also checks the controller clock over TCP when that port is reachable.
+- Change the preferred protocol or TCP port under the integration's **Configure** options. Update the existing integration entry in place. The update reuses the existing entity IDs, sensor units and statistics metadata so Home Assistant can continue the same Recorder history. Keep the configured address the same during the update, since it is part of the existing unique IDs.
+- **Clock warning.** If the controller clock differs from Home Assistant's by five minutes or more, check **Settings → System → Repairs**. Correct the time and time zone on the heat pump under **Service → Date and time**. The notice clears after a successful reading within the tolerance.
+
 ### Usage Examples
 
 #### Monitoring the Heat Pump
@@ -30,7 +37,17 @@ This Home Assistant integration allows you to monitor and control your Novelan L
 Once the integration is set up, you can monitor the heat pump's current state through the Home Assistant UI. The sensor will display the current heating rate.
 
 #### Controlling the Heat Pump
-TBD
+
+Select the heating or domestic hot-water operating mode in Home Assistant. The available modes depend on the heat pump.
+
+#### Hysteresis (Hysterese HR and Hysterese WW)
+
+Hysteresis is a temperature gap that lets the temperature move a little before the controller calls for heat again. A gap of **2 K** is a difference of **2 °C**.
+
+- **Heating hysteresis (HR, parameter `88`)** sets the switching band around the target return temperature. The heating curve sets that target from the outdoor temperature.
+- **Hot-water hysteresis (WW, parameter `74`)** sets how far the tank may cool below the effective target before reheating is requested. For example, with an effective target of **50 °C** and a hysteresis of **2 K**, reheating is requested around **48 °C** when the operating mode and time schedule permit it.
+
+The integration exposes operating modes. Adjust hysteresis at the controller under **Service → Settings → Temperatures**, where available for your access level. [Novelan WPR-Net manual, p. 24](https://www.novelan.com/download/18.3bfdb88519994b0a9e437a4/1760599682354/Betriebsanleitung_WPR-NET-2-1.pdf#page=24)
 
 ### Tested Devices
 

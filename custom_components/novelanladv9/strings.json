@@ -1,0 +1,44 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to the heat pump",
+        "data": {
+          "ip_address": "IP address or hostname",
+          "pin": "WebSocket PIN",
+          "transport": "Preferred protocol",
+          "tcp_port": "Luxtronik TCP port"
+        },
+        "data_description": {
+          "pin": "Used for WebSocket readings and controls.",
+          "tcp_port": "Usually 8889. Some controllers use 8888."
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Communication settings",
+        "data": {
+          "transport": "Preferred protocol",
+          "tcp_port": "Luxtronik TCP port"
+        }
+      }
+    }
+  },
+  "selector": {
+    "transport": {
+      "options": {
+        "tcp": "Luxtronik TCP (recommended)",
+        "websocket": "WebSocket"
+      }
+    }
+  },
+  "issues": {
+    "clock_offset": {
+      "title": "Heat pump clock differs from Home Assistant",
+      "description": "The clock on the heat pump at {host} differs from Home Assistant by {offset} minutes. A positive value means the heat pump clock is ahead. Check the time and time zone on its control panel under Service → Date and time."
+    }
+  }
+}
