@@ -1,33 +1,21 @@
-### Novelan LADV9 Heat Pump Integration
+# Novelan LADV9 Heat Pump
 
-This Home Assistant integration allows you to monitor and control your Novelan LADV9 Heat Pump using Home Assistant. You can configure the IP address of your heat pump through the Home Assistant UI and control the heating stages (1-4).
+This Home Assistant integration reads a Novelan LADV9 heat pump over the local network. The integration polls sensor readings once a minute and exposes the operating modes that the controller offers for heating and hot water.
 
-#### Features
-- Monitor the current state of the heat pump.
-- Control the heat pump
+## Installation
 
-### Installation Instructions
+Use either HACS or a manual installation.
 
-1. **Download the Integration:**
-   Clone or download the repository and place the `novelanladv9` folder in your `custom_components` directory.
+- **HACS** — Open the custom repositories menu in HACS, add this repository as an integration, then download **Novelan LADV9 Heat Pump**.
+- **Manual** — Copy the entire `custom_components/novelanladv9` folder into your Home Assistant configuration directory under `custom_components/`. Verify that `custom_components/novelanladv9/manifest.json` exists.
 
-2. **Install Required Packages:**
-   Home Assistant installs the runtime libraries declared in the integration manifest. For local development, install the project dependencies:
-   ```sh
-   pip install -r requirements.txt
-   ```
+Restart Home Assistant. Under **Settings → Devices & services → Add integration**, search for **Novelan LADV9 Heat Pump**. Enter the controller's IP address or hostname and PIN. Home Assistant installs the dependencies listed in the manifest.
 
-3. **Configure the Integration:**
-   - Go to the Home Assistant UI.
-   - Navigate to `Configuration` > `Integrations`.
-   - Click on the `+ Add Integration` button.
-   - Search for `Novelan LADV9` and follow the prompts to configure the IP address of your heat pump.
-
-### Communication and upgrades
+## Communication and upgrades
 
 - **Luxtronik TCP** is the default for new and existing setups. It uses port `8889` by default. Some controllers use `8888`. For mapped readings and the heating and hot-water mode controls, TCP takes priority. WebSocket supplies readings and controls outside the TCP mapping and acts as a fallback if TCP is unavailable.
 - **WebSocket** uses port `8214` for readings and controls. The integration also checks the controller clock over TCP when that port is reachable.
-- Change the preferred protocol or TCP port under the integration's **Configure** options. Update the existing integration entry in place. The update reuses the existing entity IDs, sensor units and statistics metadata so Home Assistant can continue the same Recorder history. Keep the configured address the same during the update, since it is part of the existing unique IDs.
+- Change the address, PIN, preferred protocol or TCP port under the integration's **Configure** options. Update the existing integration entry in place. The update reuses the existing entity IDs, sensor units and statistics metadata so Home Assistant can continue the same Recorder history. Keep the configured address the same during the update, since it is part of the existing unique IDs.
 - **Clock warning.** If the controller clock differs from Home Assistant's by five minutes or more, check **Settings → System → Repairs**. Correct the time and time zone on the heat pump under **Service → Date and time**. The notice clears after a successful reading within the tolerance.
 
 ### Usage Examples
@@ -38,7 +26,7 @@ Once the integration is set up, you can monitor the heat pump's current state th
 
 #### Controlling the Heat Pump
 
-Select the heating or domestic hot-water operating mode in Home Assistant. The available modes depend on the heat pump.
+Select the heating or domestic hot-water operating mode in Home Assistant. The integration checks the controller’s response before displaying the new mode. The available modes depend on the heat pump.
 
 With **Luxtronik TCP** selected, open your Novelan LADV9 device under **Settings → Devices & services** to edit these values in steps of 0.5 °C or 0.5 K:
 
@@ -68,24 +56,25 @@ Hysteresis is a temperature gap that lets the temperature move a little before t
 
 Adjust hysteresis at the controller under **Service → Settings → Temperatures**, where available for your access level. [Novelan WPR-Net manual, p. 24](https://www.novelan.com/download/18.3bfdb88519994b0a9e437a4/1760599682354/Betriebsanleitung_WPR-NET-2-1.pdf#page=24)
 
-### Tested Devices
+## Development and testing
 
-This integration has been tested on the following devices:
-- Novelan LADV9
+Use Python 3.14.2 or newer for the current Home Assistant release. Run these commands from the repository root in an isolated environment.
 
-### Integration with HACS
+```sh
+python3.14 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-test.txt
+python -m pip check
+python -m compileall -q custom_components tools
+python -m pytest -q
+```
 
-To integrate this custom component with HACS (Home Assistant Community Store):
+The tests simulate the heat pump. They exercise Home Assistant setup, entity registration, service calls, options reload and unload without contacting a device. Pytest measures statements and branches across `custom_components/` and `tools/` and fails below 96% combined coverage. CI runs the suite on current Home Assistant and the minimum version declared in `hacs.json`.
 
-1. **Add the Repository to HACS:**
-   - Go to the HACS section in Home Assistant.
-   - Click on the `+` button to add a new repository.
-   - Select `Custom Repositories`.
-   - Enter the URL of the repository and select the category as `Integration`.
+Use Node.js 22.18 or newer to test the dashboard card. The test runner checks at least 96% coverage for lines, functions and branches in the integration's JavaScript.
 
-2. **Install the Integration:**
-   - After adding the repository, find the `Novelan LADV9` integration in the HACS store.
-   - Click on `Install`.
+```sh
+node --test --experimental-test-coverage --test-coverage-include='custom_components/**/*.js' --test-coverage-lines=96 --test-coverage-functions=96 --test-coverage-branches=96 tests/heating-curve.test.mjs
+```
 
-3. **Configure the Integration:**
-   - Follow the same configuration steps as mentioned above to set up the integration in Home Assistant.
+Run diagnostic scripts as modules, e.g. `python -m tools.novelan_probe --help`. The control test script writes to a real device when given connection details. The demo log parser supports the fixed layout through DTA 9002 and rejects newer variable-header files.
