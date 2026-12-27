@@ -9,8 +9,11 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.start import async_at_started
 
 from .const import (
+    CONF_IP_ADDRESS,
+    CONF_PIN,
     CONF_TCP_PORT,
     CONF_TRANSPORT,
+    DEFAULT_PIN,
     DEFAULT_TCP_PORT,
     DOMAIN,
     PLATFORMS,
@@ -42,8 +45,10 @@ async def _async_register_dashboard_card(hass: HomeAssistant) -> None:
 
     lovelace = hass.data.get("lovelace")
     # Home Assistant 2024.10 stores a dictionary rather than a LovelaceData object.
-    resources = lovelace.get("resources") if isinstance(lovelace, dict) else getattr(
-        lovelace, "resources", None
+    resources = (
+        lovelace.get("resources")
+        if isinstance(lovelace, dict)
+        else getattr(lovelace, "resources", None)
     )
     if not isinstance(resources, ResourceStorageCollection):
         return
@@ -57,9 +62,19 @@ async def _async_register_dashboard_card(hass: HomeAssistant) -> None:
         await resources.async_create_item({"url": _CARD_URL, "res_type": "module"})
 
 
+def connection_settings(entry: ConfigEntry) -> tuple[str, str]:
+    """Use saved options in preference to the initial connection details."""
+    config = {**entry.data, **entry.options}
+    return config[CONF_IP_ADDRESS], config.get(CONF_PIN, DEFAULT_PIN)
+
+
 def connection_options(entry: ConfigEntry) -> tuple[str, int]:
-    transport = entry.options.get(CONF_TRANSPORT, entry.data.get(CONF_TRANSPORT, TRANSPORT_TCP))
-    port = entry.options.get(CONF_TCP_PORT, entry.data.get(CONF_TCP_PORT, DEFAULT_TCP_PORT))
+    transport = entry.options.get(
+        CONF_TRANSPORT, entry.data.get(CONF_TRANSPORT, TRANSPORT_TCP)
+    )
+    port = entry.options.get(
+        CONF_TCP_PORT, entry.data.get(CONF_TCP_PORT, DEFAULT_TCP_PORT)
+    )
     return transport, port
 
 

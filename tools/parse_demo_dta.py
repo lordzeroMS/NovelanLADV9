@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import argparse
 import csv
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, List, Tuple
 
 # Constants lifted from the app's DataLoggerManager implementation
 VERSION_9002 = 9002
@@ -31,30 +31,45 @@ class Record:
     outdoor_temp_c: float
 
 
-def _read_u32(buffer: bytes, offset: int) -> Tuple[int, int]:
-    return int.from_bytes(buffer[offset : offset + 4], "little", signed=False), offset + 4
+def _read_u32(buffer: bytes, offset: int) -> tuple[int, int]:
+    return int.from_bytes(
+        buffer[offset : offset + 4], "little", signed=False
+    ), offset + 4
 
 
-def _read_u16(buffer: bytes, offset: int) -> Tuple[int, int]:
-    return int.from_bytes(buffer[offset : offset + 2], "little", signed=False), offset + 2
+def _read_u16(buffer: bytes, offset: int) -> tuple[int, int]:
+    return int.from_bytes(
+        buffer[offset : offset + 2], "little", signed=False
+    ), offset + 2
 
 
-def _read_i16(buffer: bytes, offset: int) -> Tuple[int, int]:
-    return int.from_bytes(buffer[offset : offset + 2], "little", signed=True), offset + 2
+def _read_i16(buffer: bytes, offset: int) -> tuple[int, int]:
+    return int.from_bytes(
+        buffer[offset : offset + 2], "little", signed=True
+    ), offset + 2
 
 
-def parse_demo_dta(payload: bytes) -> List[Record]:
+def parse_demo_dta(payload: bytes) -> list[Record]:
+    if len(payload) < 10:
+        raise ValueError("Incomplete DTA header")
     offset = 0
     version, offset = _read_u32(payload, offset)
+    if version > VERSION_9002:
+        # The newer variable-length header also describes the record layout.
+        raise ValueError(f"Unsupported DTA version {version} (variable header)")
     flags, offset = _read_u32(payload, offset)
     # The next 2 bytes are unused in the Android parser.
     _, offset = _read_u16(payload, offset)
 
     block_size = None
-    if version >= VERSION_9002:
+    if version == VERSION_9002:
+        if len(payload) < 12:
+            raise ValueError("Incomplete DTA block size")
         block_size, offset = _read_u16(payload, offset)
+        if block_size and block_size < 20:
+            raise ValueError("Invalid DTA block size")
 
-    records: List[Record] = []
+    records: list[Record] = []
 
     while offset < len(payload):
         block_start = offset
@@ -86,9 +101,12 @@ def parse_demo_dta(payload: bytes) -> List[Record]:
         if flags & ACTION_FLAG_EXTRA4:
             offset += 10
 
-        if block_size and version >= VERSION_9002:
+        if block_size:
             # Align to the block boundary in case optional sections were absent.
             offset = block_start + block_size
+
+        if offset > len(payload):
+            raise ValueError(f"Truncated DTA record at offset {block_start}")
 
         records.append(
             Record(
@@ -106,15 +124,19 @@ def parse_demo_dta(payload: bytes) -> List[Record]:
 def write_csv(records: Iterable[Record], out_path: Path) -> None:
     with out_path.open("w", newline="") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["timestamp", "supply_c", "return_c", "hotwater_c", "outdoor_c"])
+        writer.writerow(
+            ["timestamp", "supply_c", "return_c", "hotwater_c", "outdoor_c"]
+        )
         for rec in records:
-            writer.writerow([
-                rec.timestamp,
-                f"{rec.supply_temp_c:.1f}",
-                f"{rec.return_temp_c:.1f}",
-                f"{rec.hotwater_temp_c:.1f}",
-                f"{rec.outdoor_temp_c:.1f}",
-            ])
+            writer.writerow(
+                [
+                    rec.timestamp,
+                    f"{rec.supply_temp_c:.1f}",
+                    f"{rec.return_temp_c:.1f}",
+                    f"{rec.hotwater_temp_c:.1f}",
+                    f"{rec.outdoor_temp_c:.1f}",
+                ]
+            )
 
 
 def main() -> None:
@@ -129,7 +151,10 @@ def main() -> None:
     args = parser.parse_args()
 
     payload = args.demo_dta.read_bytes()
-    records = parse_demo_dta(payload)
+    try:
+        records = parse_demo_dta(payload)
+    except ValueError as err:
+        raise SystemExit(str(err)) from err
     if not records:
         raise SystemExit("No records decoded from demo.dta")
 

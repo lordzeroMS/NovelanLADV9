@@ -1,5 +1,10 @@
 {
   "config": {
+    "error": {
+      "already_configured": "This heat pump is already configured.",
+      "invalid_host": "Enter an IP address or hostname.",
+      "invalid_pin": "Enter a valid PIN."
+    },
     "step": {
       "user": {
         "title": "Connect to the heat pump",
@@ -17,10 +22,17 @@
     }
   },
   "options": {
+    "error": {
+      "already_configured": "This heat pump is already configured.",
+      "invalid_host": "Enter an IP address or hostname.",
+      "invalid_pin": "Enter a valid PIN."
+    },
     "step": {
       "init": {
         "title": "Communication settings",
         "data": {
+          "ip_address": "IP address or hostname",
+          "pin": "WebSocket PIN",
           "transport": "Preferred protocol",
           "tcp_port": "Luxtronik TCP port"
         }

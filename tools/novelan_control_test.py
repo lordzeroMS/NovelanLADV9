@@ -8,11 +8,11 @@ import logging
 from typing import Any
 
 from custom_components.novelanladv9.reading_data import (
+    READ_ERRORS,
     ControlCommandError,
     fetch_controls,
     set_control,
 )
-
 
 LOGGER = logging.getLogger("novelan_control_test")
 
@@ -32,13 +32,23 @@ async def _set_mode(
     elif isinstance(controls, dict):
         entries = list(controls.values())
     else:
-        raise RuntimeError("Unexpected controls payload")
+        raise TypeError("Unexpected controls payload")
 
-    target = next((entry for entry in entries if entry.get("name") == control_name), None)
+    target = next(
+        (entry for entry in entries if entry.get("name") == control_name), None
+    )
     if not target:
-        raise SystemExit(f"Control '{control_name}' not found; available: {[e.get('name') for e in entries]}")
+        raise SystemExit(
+            f"Control '{control_name}' not found; available: {[e.get('name') for e in entries]}"
+        )
 
-    LOGGER.info("Current state: raw=%s value=%s", target.get("raw"), target.get("value"))
+    options = {str(opt["value"]): opt["label"] for opt in target.get("options", [])}
+    if new_value not in options:
+        raise SystemExit(f"Unknown option for {control_name}: {new_value}")
+
+    LOGGER.info(
+        "Current state: raw=%s value=%s", target.get("raw"), target.get("value")
+    )
 
     if delay > 0:
         LOGGER.debug("Sleeping %.2f s before issuing SET", delay)
@@ -61,26 +71,41 @@ async def _set_mode(
 
     refreshed = await fetch_controls(ip, pin)
     if isinstance(refreshed, list):
-        updated = next((entry for entry in refreshed if entry.get("name") == control_name), None)
+        updated = next(
+            (entry for entry in refreshed if entry.get("name") == control_name), None
+        )
     else:
         updated = refreshed.get(control_name)
 
-    if updated:
-        LOGGER.info(
-            "Updated state: raw=%s value=%s",
-            updated.get("raw"),
-            updated.get("value"),
-        )
-    else:
-        LOGGER.warning("Unable to confirm updated value; control missing in refresh")
+    if not updated:
+        raise SystemExit("Unable to confirm updated value; control missing in refresh")
+    if (
+        str(updated.get("value")) not in (options[new_value], new_value)
+        and str(updated.get("raw")) != new_value
+    ):
+        raise SystemExit("Controller did not confirm updated value")
+    LOGGER.info(
+        "Updated state: raw=%s value=%s",
+        updated.get("raw"),
+        updated.get("value"),
+    )
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Set a Novelan heat pump mode for testing")
+    parser = argparse.ArgumentParser(
+        description="Set a Novelan heat pump mode for testing"
+    )
     parser.add_argument("--ip", required=True, help="Heat pump IP or hostname")
     parser.add_argument("--pin", default="999999", help="Service PIN (default 999999)")
-    parser.add_argument("--control", choices=["Heizkreis", "Warmwasser"], help="Control name to change")
-    parser.add_argument("--value", required=True, help="Option value to send (e.g. 0 for Automatik)")
+    parser.add_argument(
+        "--control",
+        required=True,
+        choices=["Heizkreis", "Warmwasser"],
+        help="Control name to change",
+    )
+    parser.add_argument(
+        "--value", required=True, help="Option value to send (e.g. 0 for Automatik)"
+    )
     parser.add_argument(
         "--sleep",
         type=float,
@@ -95,8 +120,11 @@ def main() -> None:
         format="%(message)s",
     )
 
-    asyncio.run(_set_mode(args.ip, args.pin, args.control, args.value, args.sleep))
+    try:
+        asyncio.run(_set_mode(args.ip, args.pin, args.control, args.value, args.sleep))
+    except READ_ERRORS as err:
+        raise SystemExit(f"Could not read controls: {err}") from err
 
 
-if __name__ == "__main__":  # pragma: no cover - manual utility
+if __name__ == "__main__":
     main()

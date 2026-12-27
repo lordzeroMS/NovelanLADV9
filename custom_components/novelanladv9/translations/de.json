@@ -1,5 +1,10 @@
 {
   "config": {
+    "error": {
+      "already_configured": "Diese Wärmepumpe ist bereits eingerichtet.",
+      "invalid_host": "Gib eine IP-Adresse oder einen Hostnamen ein.",
+      "invalid_pin": "Gib eine gültige PIN ein."
+    },
     "step": {
       "user": {
         "title": "Wärmepumpe verbinden",
@@ -17,10 +22,17 @@
     }
   },
   "options": {
+    "error": {
+      "already_configured": "Diese Wärmepumpe ist bereits eingerichtet.",
+      "invalid_host": "Gib eine IP-Adresse oder einen Hostnamen ein.",
+      "invalid_pin": "Gib eine gültige PIN ein."
+    },
     "step": {
       "init": {
         "title": "Kommunikationseinstellungen",
         "data": {
+          "ip_address": "IP-Adresse oder Hostname",
+          "pin": "WebSocket-PIN",
           "transport": "Bevorzugtes Protokoll",
           "tcp_port": "Luxtronik-TCP-Port"
         }

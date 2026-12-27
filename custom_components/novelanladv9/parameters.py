@@ -22,7 +22,7 @@ class TemperatureSettingsCoordinator(DataUpdateCoordinator[tuple[int, ...]]):
     """Share one parameter snapshot across all temperature controls."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, port: int) -> None:
-        self.address = entry.data[CONF_IP_ADDRESS]
+        self.address = entry.options.get(CONF_IP_ADDRESS, entry.data[CONF_IP_ADDRESS])
         self.port = port
         self._lock = asyncio.Lock()
         coordinator_options = (

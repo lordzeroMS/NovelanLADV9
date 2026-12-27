@@ -11,13 +11,13 @@ from pathlib import Path
 from typing import Any
 
 from custom_components.novelanladv9.reading_data import (
+    READ_ERRORS,
     ControlCommandError,
     determine_sensor_type,
     fetch_controls,
     fetch_data,
     fetch_setpoints,
 )
-
 
 LOGGER = logging.getLogger("novelan_probe")
 
@@ -38,7 +38,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
         )
     )
     parser.add_argument("--ip", required=True, help="Heat pump IP or hostname")
-    parser.add_argument("--pin", default="999999", help="Service PIN, defaults to 999999")
+    parser.add_argument(
+        "--pin", default="999999", help="Service PIN, defaults to 999999"
+    )
     parser.add_argument(
         "--sections",
         choices=["readings", "setpoints", "controls", "all"],
@@ -65,7 +67,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 
 async def run_probe(args: argparse.Namespace) -> ProbeResult:
-    wanted = {args.sections} if args.sections != "all" else {"readings", "setpoints", "controls"}
+    wanted = (
+        {args.sections}
+        if args.sections != "all"
+        else {"readings", "setpoints", "controls"}
+    )
     result = ProbeResult(failures=[])
 
     async def with_timeout(coro):
@@ -74,7 +80,7 @@ async def run_probe(args: argparse.Namespace) -> ProbeResult:
     if "readings" in wanted:
         try:
             readings = await with_timeout(fetch_data(args.ip, args.pin))
-        except Exception as err:  # pragma: no cover - network failure path
+        except READ_ERRORS as err:
             msg = f"readings: {err}"
             LOGGER.error(msg)
             result.failures.append(msg)
@@ -84,7 +90,7 @@ async def run_probe(args: argparse.Namespace) -> ProbeResult:
     if "setpoints" in wanted:
         try:
             setpoints = await with_timeout(fetch_setpoints(args.ip, args.pin))
-        except Exception as err:  # pragma: no cover - network failure path
+        except READ_ERRORS as err:
             msg = f"setpoints: {err}"
             LOGGER.error(msg)
             result.failures.append(msg)
@@ -98,7 +104,7 @@ async def run_probe(args: argparse.Namespace) -> ProbeResult:
             msg = f"controls rejected: {err}"
             LOGGER.error(msg)
             result.failures.append(msg)
-        except Exception as err:  # pragma: no cover - network failure path
+        except READ_ERRORS as err:
             msg = f"controls: {err}"
             LOGGER.error(msg)
             result.failures.append(msg)
@@ -116,16 +122,22 @@ def print_summary(probe: ProbeResult) -> None:
         LOGGER.info("Fetched %d readings", len(probe.readings))
         for key in sorted(probe.readings)[:10]:
             value = probe.readings[key]
-            LOGGER.info("  %s = %s (type: %s)", key, value, determine_sensor_type(key, value))
+            LOGGER.info(
+                "  %s = %s (type: %s)", key, value, determine_sensor_type(key, value)
+            )
         if len(probe.readings) > 10:
-            LOGGER.info("  ... %d additional readings omitted", len(probe.readings) - 10)
+            LOGGER.info(
+                "  ... %d additional readings omitted", len(probe.readings) - 10
+            )
     else:
         LOGGER.info("No readings fetched")
 
     if probe.setpoints is not None:
         LOGGER.info("Fetched %d setpoints", len(probe.setpoints))
         for name, meta in sorted(probe.setpoints.items()):
-            LOGGER.info("  %s -> id=%s value=%s", name, meta.get("id"), meta.get("value"))
+            LOGGER.info(
+                "  %s -> id=%s value=%s", name, meta.get("id"), meta.get("value")
+            )
     else:
         LOGGER.info("No setpoints fetched")
 
@@ -134,7 +146,11 @@ def print_summary(probe: ProbeResult) -> None:
         if isinstance(probe.controls, dict):
             LOGGER.info("  Keys available: %s", list(probe.controls.keys()))
         elif isinstance(probe.controls, list):
-            names = [str(entry.get("name")) for entry in probe.controls if isinstance(entry, dict)]
+            names = [
+                str(entry.get("name"))
+                for entry in probe.controls
+                if isinstance(entry, dict)
+            ]
             LOGGER.info("  Entries: %s", names[:10])
         else:
             LOGGER.info("  Controls type: %s", type(probe.controls).__name__)
@@ -160,12 +176,14 @@ def export_json(path: Path, probe: ProbeResult) -> None:
 
 def main() -> None:
     args = build_arg_parser().parse_args()
-    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO, format="%(message)s")
+    # WebSocket debug logs include the LOGIN frame and its PIN.
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    LOGGER.setLevel(logging.DEBUG if args.verbose else logging.INFO)
     try:
         probe = asyncio.run(run_probe(args))
-    except KeyboardInterrupt:  # pragma: no cover - interactive use
+    except KeyboardInterrupt:
         LOGGER.warning("Interrupted by user")
-        raise SystemExit(130)
+        raise SystemExit(130) from None
 
     print_summary(probe)
 
@@ -173,5 +191,5 @@ def main() -> None:
         export_json(args.json_out, probe)
 
 
-if __name__ == "__main__":  # pragma: no cover - script entry point
+if __name__ == "__main__":
     main()

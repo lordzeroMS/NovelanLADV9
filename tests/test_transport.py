@@ -2,9 +2,9 @@
 
 import asyncio
 import inspect
-from pathlib import Path
 import struct
 import time
+from pathlib import Path
 from types import MappingProxyType, SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -17,7 +17,9 @@ from homeassistant.components.lovelace.resources import (
 from homeassistant.config_entries import ConfigEntries, ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 
 from custom_components.novelanladv9 import (
@@ -25,22 +27,23 @@ from custom_components.novelanladv9 import (
     clock_issue_id,
     connection_options,
     number,
-    parameters as parameter_transport,
     select,
     sensor,
     tcp,
 )
+from custom_components.novelanladv9 import parameters as parameter_transport
 from custom_components.novelanladv9.config_flow import _connection_schema
 from custom_components.novelanladv9.const import CONF_TRANSPORT, DOMAIN
 
 
 def make_entry(options=None, entry_id=None):
     extra = {"subentries_data": ()} if "subentries_data" in inspect.signature(ConfigEntry).parameters else {}
+    if "discovery_keys" in inspect.signature(ConfigEntry).parameters:
+        extra["discovery_keys"] = MappingProxyType({})
     return ConfigEntry(
         domain=DOMAIN,
         data={"ip_address": "pump.local", "pin": "test-pin"},
         options=options or {},
-        discovery_keys=MappingProxyType({}),
         minor_version=1,
         version=1,
         source="user",

@@ -2,3 +2,9 @@
 .venv_ha/
 __pycache__/
 *.pyc
+.venv/
+.coverage
+.coverage.*
+.pytest_cache/
+.ruff_cache/
+htmlcov/
